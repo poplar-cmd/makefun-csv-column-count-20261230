@@ -1,18 +1,32 @@
-import { readFileSync } from "node:fs";
-function countFields(line) {
-  let fields = 1;
-  let inQuotes = false;
-  for (let i = 0; i < line.length; i++) {
-    const ch = line[i];
-    if (ch === '"') {
-      if (inQuotes && line[i + 1] === '"') { i++; } else { inQuotes = !inQuotes; }
-    } else if (ch === "," && !inQuotes) { fields++; }
+import { readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+const inputDir = process.env.MAKEFUN_INPUT_DIR || "/input";
+const outputDir = process.env.MAKEFUN_OUTPUT_DIR || "/output";
+const inputName = readdirSync(inputDir).find((name) => name.endsWith(".in"));
+const id = inputName.slice(0, -3);
+const data = readFileSync(join(inputDir, inputName));
+const COMMA = 0x2c;
+const QUOTE = 0x22;
+const LF = 0x0a;
+let out = "";
+let fields = 1;
+let inQuotes = false;
+let lineHasBytes = false;
+for (let i = 0; i < data.length; i++) {
+  const byte = data[i];
+  if (byte === LF) {
+    out += fields + "\n";
+    fields = 1;
+    inQuotes = false;
+    lineHasBytes = false;
+  } else {
+    lineHasBytes = true;
+    if (byte === QUOTE) {
+      if (inQuotes && data[i + 1] === QUOTE) { i++; } else { inQuotes = !inQuotes; }
+    } else if (byte === COMMA && !inQuotes) {
+      fields++;
+    }
   }
-  return fields;
 }
-const input = process.argv[2] ? readFileSync(process.argv[2], "utf8") : readFileSync(0, "utf8");
-if (input.length > 0) {
-  const lines = input.split("\n");
-  if (lines[lines.length - 1] === "") lines.pop();
-  process.stdout.write(lines.map((line) => String(countFields(line))).join("\n") + "\n");
-}
+if (lineHasBytes) { out += fields + "\n"; }
+writeFileSync(join(outputDir, id + ".out"), out);
